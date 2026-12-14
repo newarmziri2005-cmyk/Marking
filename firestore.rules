@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role; }
+    function isOwner() { return signedIn() && role() == 'owner'; }
+    function isStaff() { return signedIn() && role() in ['owner', 'staff']; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isOwner());
+      allow write: if isOwner();
+    }
+    match /items/{id} {
+      allow read: if isStaff();
+      allow write: if isOwner();
+      match /priceHistory/{h} { allow read, write: if isOwner(); }
+      match /private/{d}      { allow read, write: if isOwner(); }
+    }
+  }
+}
